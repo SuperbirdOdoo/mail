@@ -5,14 +5,27 @@
         <field name="model">mail.mail</field>
         <field name="inherit_id" ref="mail.view_mail_form" />
         <field name="arch" type="xml">
+            <field name="recipient_ids" position="attributes">
+                <attribute
+                    name="invisible"
+                    add="email_bcc and message_type in ('comment', 'auto_comment', 'user_notification')"
+                    separator="or"
+                />
+            </field>
+            <field name="recipient_ids" position="after">
+                <field
+                    name="recipient_to_ids"
+                    string="To (Partners)"
+                    widget="many2many_tags"
+                    domain="[('active', '=', True)]"
+                    invisible="not email_bcc or message_type not in ('comment', 'auto_comment', 'user_notification')"
+                />
+            </field>
             <xpath expr="//field[@name='email_cc']" position="after">
                 <field
                     name="email_bcc"
                     placeholder="Comma-separated blind carbon copy recipients addresses"
                 />
-            </xpath>
-            <xpath expr="//field[@name='recipient_ids']" position="attributes">
-                <attribute name="string">Partners</attribute>
             </xpath>
         </field>
     </record>

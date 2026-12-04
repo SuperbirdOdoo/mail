@@ -375,13 +375,8 @@ ul.auto-toc {
 !! source digest: sha256:baa3864e6fc3754462520ec7eb76d0d09dbffbedbb627a99fe17c092ee3cf57f
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! -->
 <p><a class="reference external image-reference" href="https://odoo-community.org/page/development-status"><img alt="Alpha" src="https://img.shields.io/badge/maturity-Alpha-red.png" /></a> <a class="reference external image-reference" href="http://www.gnu.org/licenses/agpl-3.0-standalone.html"><img alt="License: AGPL-3" src="https://img.shields.io/badge/license-AGPL--3-blue.png" /></a> <a class="reference external image-reference" href="https://github.com/OCA/mail/tree/19.0/mail_composer_cc_bcc"><img alt="OCA/mail" src="https://img.shields.io/badge/github-OCA%2Fmail-lightgray.png?logo=github" /></a> <a class="reference external image-reference" href="https://translation.odoo-community.org/projects/mail-19-0/mail-19-0-mail_composer_cc_bcc"><img alt="Translate me on Weblate" src="https://img.shields.io/badge/weblate-Translate%20me-F47D42.png" /></a> <a class="reference external image-reference" href="https://runboat.odoo-community.org/builds?repo=OCA/mail&amp;target_branch=19.0"><img alt="Try me on Runboat" src="https://img.shields.io/badge/runboat-Try%20me-875A7B.png" /></a></p>
-<p>Odoo native does not support defining a Cc field in the Mail Composer by
-default; instead, it only has a unique Recipients fields, which is
-confusing for a lot of end users.</p>
-<p>This module allows to properly separate To:, Cc:, and Bcc: fields in the
-Mail Composer.</p>
-<p>From Odoo 17.0, this module sends one mail per recipient and keeps same
-all headers (To, Cc, Bcc) in all emails</p>
+<p>This module adds Bcc to the Odoo 20 Mail Composer and supports company
+defaults for both Cc and Bcc.</p>
 <div class="section" id="features">
 <h2>Features</h2>
 <ul class="simple">
@@ -414,6 +409,10 @@ Only for development or testing purpose, do not use in production.
 <p>In template form there are two fields to set cc and bcc emails.</p>
 <blockquote>
 <img alt="email_template_form_cc_bcc" src="https://raw.githubusercontent.com/OCA/mail/19.0/mail_composer_cc_bcc/static/img/email_template_form_cc_bcc.png" /></blockquote>
+<p>When upgrading a database that already has this addon, pass the path to
+<code>migrations/20.0.1.0.0/pre-migrate.py</code> in Odoo’s <code>--pre-upgrade-scripts</code>
+option. This renames the existing CC partner column before Odoo 20 loads
+the mail module.</p>
 </div>
 <div class="section" id="usage">
 <h3><a class="toc-backref" href="#toc-entry-2">Usage</a></h3>

@@ -4,7 +4,7 @@
         <field name="model">mail.template.preview</field>
         <field name="inherit_id" ref="mail.mail_template_preview_view_form" />
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='email_cc']" position="after">
+            <xpath expr="//field[@name='recipient_cc_names']" position="after">
                 <field name="email_bcc" invisible="not email_bcc" />
             </xpath>
         </field>

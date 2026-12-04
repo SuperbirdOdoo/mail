@@ -1,11 +1,5 @@
-Odoo native does not support defining a Cc field in the Mail Composer by
-default; instead, it only has a unique Recipients fields, which is
-confusing for a lot of end users.
-
-This module allows to properly separate To:, Cc:, and Bcc: fields in the
-Mail Composer.
-
-From Odoo 17.0, this module sends one mail per recipient and keeps same all headers (To, Cc, Bcc) in all emails
+This module adds Bcc to the Odoo 20 Mail Composer and supports company
+defaults for both Cc and Bcc.
 
 ## Features
 

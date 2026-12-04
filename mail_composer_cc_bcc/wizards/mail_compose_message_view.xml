@@ -5,18 +5,16 @@
         <field name="model">mail.compose.message</field>
         <field name="inherit_id" ref="mail.email_compose_message_wizard_form" />
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='partner_ids']/.." position="after">
-                <field
-                    name="partner_cc_ids"
-                    widget="many2many_tags_email"
-                    context="{'force_email':True, 'show_email':True}"
-                    invisible="composition_mode != 'comment' or subtype_is_log == True"
-                />
+            <xpath expr="//field[@name='partner_ids'][@required]" position="attributes">
+                <attribute name="required" add="not partner_bcc_ids" separator="and" />
+            </xpath>
+            <xpath expr="//field[@name='partner_cc_ids']/.." position="after">
                 <field
                     name="partner_bcc_ids"
+                    groups="base.group_user"
                     widget="many2many_tags_email"
                     context="{'force_email':True, 'show_email':True}"
-                    invisible="composition_mode != 'comment' or subtype_is_log == True"
+                    invisible="composition_mode != 'comment' or subtype_is_log or context.get('default_message_id')"
                 />
             </xpath>
         </field>

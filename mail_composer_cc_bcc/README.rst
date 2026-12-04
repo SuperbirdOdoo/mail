@@ -32,15 +32,8 @@ Email CC and BCC
 
 |badge1| |badge2| |badge3| |badge4| |badge5|
 
-Odoo native does not support defining a Cc field in the Mail Composer by
-default; instead, it only has a unique Recipients fields, which is
-confusing for a lot of end users.
-
-This module allows to properly separate To:, Cc:, and Bcc: fields in the
-Mail Composer.
-
-From Odoo 17.0, this module sends one mail per recipient and keeps same
-all headers (To, Cc, Bcc) in all emails
+This module adds Bcc to the Odoo 20 Mail Composer and supports company
+defaults for both Cc and Bcc.
 
 Features
 --------
@@ -71,6 +64,11 @@ In company form there are two fields to set default cc and bcc partners.
 In template form there are two fields to set cc and bcc emails.
 
    |email_template_form_cc_bcc|
+
+When upgrading a database that already has this addon, pass the path to
+``migrations/20.0.1.0.0/pre-migrate.py`` in Odoo's ``--pre-upgrade-scripts``
+option. This renames the existing CC partner column before Odoo 20 loads
+the mail module.
 
 .. |res_company_form_default_cc_bcc| image:: https://raw.githubusercontent.com/OCA/mail/19.0/mail_composer_cc_bcc/static/img/res_company_form_default_cc_bcc.png
 .. |email_template_form_cc_bcc| image:: https://raw.githubusercontent.com/OCA/mail/19.0/mail_composer_cc_bcc/static/img/email_template_form_cc_bcc.png

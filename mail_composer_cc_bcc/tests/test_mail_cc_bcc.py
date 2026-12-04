@@ -1,20 +1,11 @@
 # Copyright 2023 Camptocamp
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
-import hashlib
-import inspect
 
 from odoo import tools
 from odoo.tests import Form, tagged
 
 from odoo.addons.mail.tests.common import MailCase
 from odoo.addons.mail.tests.test_mail_composer import TestMailComposerForm
-from odoo.addons.mail.wizard.mail_compose_message import (
-    MailComposeMessage as MailComposer_upstream,
-)
-
-VALID_HASHES = {
-    "mail.composer:_compute_partner_ids": ["4e49f0d6c53f41ac24b02176e97b600a"],
-}
 
 
 class MailComposerCcBccMixin:
@@ -73,14 +64,6 @@ class TestMailCcBcc(TestMailComposerForm, MailComposerCcBccMixin):
         form.body = "<p>Hello</p>"
         return form
 
-    def test_MailComposer_upstream_file_hash(self):
-        """Test that copied upstream function hasn't received fixes"""
-        _compute_partner_ids = inspect.getsource(
-            MailComposer_upstream._compute_partner_ids
-        ).encode()
-        func_hash = hashlib.md5(_compute_partner_ids).hexdigest()
-        self.assertIn(func_hash, VALID_HASHES.get("mail.composer:_compute_partner_ids"))
-
     def test_email_cc_bcc(self):
         self.test_record.email = "test@example.com"
         form = self.open_mail_composer_form()
@@ -95,6 +78,16 @@ class TestMailCcBcc(TestMailComposerForm, MailComposerCcBccMixin):
             composer._action_send_mail()
 
         self.assertEqual(len(self._mails), 5)
+        recipients = (
+            composer.partner_ids | composer.partner_cc_ids | composer.partner_bcc_ids
+        )
+        self.assertCountEqual(
+            [mail["smtp_to_list"] for mail in self.emails],
+            [[partner.email] for partner in recipients],
+        )
+        for mail in self.emails:
+            self.assertNotIn(self.partner_bcc.email, mail["msg_to"] or "")
+            self.assertNotIn(self.partner_bcc.email, mail["msg_cc"] or "")
 
         # Verify recipients of mail.message
         message = self.test_record.message_ids[0]
@@ -102,7 +95,7 @@ class TestMailCcBcc(TestMailComposerForm, MailComposerCcBccMixin):
         # only keep 1 email to avoid clutting db
         # but actually send 1 mail per recipients
         self.assertEqual(len(message.mail_ids), 1)
-        self.assertEqual(len(message.recipient_cc_ids), 3)
+        self.assertEqual(len(message.partner_cc_ids), 3)
         self.assertEqual(len(message.recipient_bcc_ids), 1)
         # Verify notification
         for_message = [
@@ -114,14 +107,7 @@ class TestMailCcBcc(TestMailComposerForm, MailComposerCcBccMixin):
 
         # Verify data of mail.mail
         mail = message.mail_ids
-        expecting = ", ".join(
-            [
-                '"partner_cc" <partner_cc@example.com>',
-                '"partner_cc2" <partner_cc2@example.com>',
-                '"partner_cc3" <partner_cc3@example.com>',
-            ]
-        )
-        self.assertEqual(mail.email_cc, expecting)
+        self.assertEqual(mail.recipient_cc_ids, composer.partner_cc_ids)
         expecting = '"partner_bcc" <partner_bcc@example.com>'
         self.assertEqual(mail.email_bcc, expecting)
 
@@ -345,11 +331,12 @@ class TestMailComposerCcBccWithTracking(MailCase, MailComposerCcBccMixin):
             self.assertEqual(len(rfq_message.notified_partner_ids), 3)
             self.assertEqual(len(rfq_message.notification_ids), 3)
             rfq_mail = rfq_message.mail_ids
-            self.assertEqual(len(rfq_mail.recipient_ids), 3)
+            self.assertEqual(rfq_mail.recipient_ids, self.partner | self.partner_bcc)
+            self.assertEqual(rfq_mail.recipient_cc_ids, self.partner_cc)
 
             # tracking email should not include cc/bcc
             tracking_message = self._new_msgs.filtered(
-                lambda x: x.message_type == "notification"
+                lambda x: x.message_type == "tracking"
             )
             tracking_field_mail = tracking_message.mail_ids
             self.assertEqual(len(tracking_field_mail.recipient_ids), 1)

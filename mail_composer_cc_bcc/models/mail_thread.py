@@ -3,8 +3,6 @@
 
 from odoo import models
 
-from .mail_mail import format_emails_str
-
 
 class MailThread(models.AbstractModel):
     _inherit = "mail.thread"
@@ -26,109 +24,66 @@ class MailThread(models.AbstractModel):
     # ------------------------------------------------------
 
     def _notify_by_email_get_base_mail_values(
-        self, message, partners_data, additional_values=None
+        self, message, recipients_data, additional_values=None
     ):
-        """
-        This is to add cc, bcc addresses to mail.mail objects so that email
-        can be sent to those addresses.
-        """
-        for pd in partners_data:
-            pd.setdefault("email_normalized", pd.get("email") or "")
-        res = super()._notify_by_email_get_base_mail_values(
-            message, partners_data, additional_values=additional_values
-        )
-        context = self.env.context
-        skip_adding_cc_bcc = context.get("skip_adding_cc_bcc", False)
-        if skip_adding_cc_bcc:
-            return res
-
-        partners_cc = context.get("partner_cc_ids", None)
-        if partners_cc:
-            res["email_cc"] = format_emails_str(partners_cc)
-
-        partners_bcc = context.get("partner_bcc_ids", None)
+        partners_bcc = message.sudo().recipient_bcc_ids
         if partners_bcc:
-            res["email_bcc"] = format_emails_str(partners_bcc)
-
-        return res
-
-    def _notify_get_recipients(self, message, msg_vals, **kwargs):
-        """
-        This is to add cc, bcc recipients so that they can be grouped with
-        other recipients.
-        """
-        ResPartner = self.env["res.partner"]
-        MailFollowers = self.env["mail.followers"]
-        rdata = super()._notify_get_recipients(message, msg_vals, **kwargs)
-        context = self.env.context
-        is_from_composer = context.get("is_from_composer", False)
-        skip_adding_cc_bcc = context.get("skip_adding_cc_bcc", False)
-        if not is_from_composer or skip_adding_cc_bcc:
-            return rdata
-        for pdata in rdata:
-            pdata["type"] = "customer"
-        partners_cc_bcc = context.get("partner_cc_ids", ResPartner)
-        partners_cc_bcc += context.get("partner_bcc_ids", ResPartner)
-        msg_sudo = message.sudo()
-        message_type = (
-            msg_vals.get("message_type") if msg_vals else msg_sudo.message_type
+            # Core uses this list to build the visible reply-all headers.
+            bcc_ids = set(partners_bcc.ids)
+            recipients_data = [r for r in recipients_data if r["id"] not in bcc_ids]
+        values = super()._notify_by_email_get_base_mail_values(
+            message, recipients_data, additional_values=additional_values
         )
-        subtype_id = msg_vals.get("subtype_id") if msg_vals else msg_sudo.subtype_id.id
-        recipients_cc_bcc = MailFollowers._get_recipient_data(
-            None, message_type, subtype_id, partners_cc_bcc.ids
-        )
-        partners_already_marked_as_recipient = [r.get("id", False) for r in rdata]
-        for _, value in recipients_cc_bcc.items():
-            for _, data in value.items():
-                if (
-                    not data.get("id")
-                    or data.get("id") in partners_already_marked_as_recipient
-                ):
-                    continue
-                if not data.get(
-                    "notif"
-                ):  # notif is False, has no user, is therefore customer
-                    notif = "email"
-                msg_type = "customer"
-                pdata = {
-                    "id": data.get("id"),
-                    "active": data.get("active"),
-                    "share": data.get("share"),
-                    "notif": data.get("notif") and data.get("notif") or notif,
-                    "type": msg_type,
-                    "is_follower": data.get("is_follower"),
-                    "uid": False,
-                }
-                rdata.append(pdata)
-        return rdata
+        if partners_bcc:
+            values["email_bcc"] = ", ".join(
+                partners_bcc.filtered("email").mapped("email_formatted")
+            )
+        return values
+
+    def _notify_get_recipients(self, message, **kwargs):
+        recipients = super()._notify_get_recipients(message, **kwargs)
+        message_sudo = message.sudo()
+        bcc_ids = set(message_sudo.recipient_bcc_ids.ids)
+        if not bcc_ids or self.env.context.get("skip_adding_cc_bcc"):
+            return recipients
+
+        bcc_ids.difference_update(r["id"] for r in recipients)
+        if kwargs.get("skip_existing"):
+            bcc_ids.difference_update(message_sudo.notified_partner_ids.ids)
+        if bcc_ids:
+            bcc_data = self.env["mail.followers"]._get_recipient_data(
+                None, message_sudo.message_type, message_sudo.subtype_id.id, bcc_ids
+            )[0]
+            recipients.extend(r for r in bcc_data.values() if r["active"])
+        return recipients
 
     def _notify_get_recipients_classify(
-        self, message, recipients_data, model_description, msg_vals=None
+        self, message, recipients_data, model_description
     ):
-        res = super()._notify_get_recipients_classify(
-            message, recipients_data, model_description, msg_vals=msg_vals
+        groups = super()._notify_get_recipients_classify(
+            message, recipients_data, model_description
         )
-        is_from_composer = self.env.context.get("is_from_composer", False)
-        skip_adding_cc_bcc = self.env.context.get("skip_adding_cc_bcc", False)
-        if not is_from_composer or skip_adding_cc_bcc:
-            return res
-        ids = []
-        customer_data = None
-        for rcpt_data in res:
-            if rcpt_data["notification_group_name"] == "customer":
-                customer_data = rcpt_data
-            else:
-                ids += rcpt_data["recipients_ids"]
-        if not customer_data:
-            customer_data = res[0]
-            customer_data["notification_group_name"] = "customer"
-            customer_data["recipients_ids"] = ids
-        else:
-            customer_data.setdefault("recipients_ids", [])
-            customer_data["recipients_ids"] += ids
-        return [customer_data]
+        if (
+            len(groups) < 2
+            or not self.env.context.get("is_from_composer")
+            or self.env.context.get("skip_adding_cc_bcc")
+            or message.message_type not in ("comment", "auto_comment", "user_notification")
+        ):
+            return groups
 
-    def _notify_thread(self, message, msg_vals=False, **kwargs):
-        if message.message_type == "notification":
-            self = self.with_context(skip_adding_cc_bcc=True)
-        return super()._notify_thread(message, msg_vals, **kwargs)
+        shared = next(
+            (group for group in groups if group["notification_group_name"] == "customer"),
+            None,
+        )
+        if shared is None:
+            # A portal or internal group's access button is specific to its recipients.
+            shared = self._notify_get_recipients_groups_fillup(
+                [("customer", lambda recipient: True, {"has_button_access": False})],
+                message,
+                model_description,
+            )[0][2]
+        for key in (
+            "recipients_ids", "recipients_cc_ids", "recipients_emails", "recipients_data"
+        ):
+            shared[key] = [item for group in groups for item in group[key]]
+        return [shared]

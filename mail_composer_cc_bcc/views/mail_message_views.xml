@@ -7,7 +7,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='partner_ids']" position="after">
                 <field
-                    name="recipient_cc_ids"
+                    name="partner_cc_ids"
                     widget="many2many_tags_email"
                     context="{'force_email':True, 'show_email':True}"
                 />
