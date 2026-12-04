@@ -14,7 +14,7 @@
                     groups="base.group_user"
                     widget="many2many_tags_email"
                     context="{'force_email':True, 'show_email':True}"
-                    invisible="composition_mode != 'comment' or subtype_is_log or context.get('default_message_id')"
+                    invisible="composition_mode != 'comment' or subtype_is_log or not partner_cc_allowed or context.get('default_message_id')"
                 />
             </xpath>
         </field>
